@@ -1,0 +1,23 @@
+project/
+│
+├── configs/
+│   ├── model_config.py
+│   └── train_config.py
+│
+├── model/
+│   └── ... (your model files)
+│
+├── training/
+│   ├── optimizer.py
+│   ├── scheduler.py
+│   ├── checkpoint.py
+│   ├── logger.py
+│   └── trainer.py
+│
+|--- tokenizer/
+|   └── tokenizer.py
+|
+|
+|---- inference/
+|  └── inference.py
+└── train.py
