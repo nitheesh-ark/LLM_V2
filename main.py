@@ -44,7 +44,6 @@ def main():
     # TEST
     # =========================
     elif args.mode == "test":
-
         test(checkpoint=args.checkpoint)
 
     # =========================
@@ -56,43 +55,23 @@ def main():
             "cuda" if torch.cuda.is_available() else "cpu"
         )
 
-        # ---- Tokenizer ----
-        tokenizer = Tokenizer()
-
-        # ---- Model Config ----
-        model_config = ModelConfig()
-        model_config.vocab_size = len(tokenizer)
-
-        # ---- Model ----
-        model = ModernTransformerLM(model_config)
-        model.to(device)
-        model.eval()
-
-        # ---- Load Checkpoint (optional) ----
-        if args.checkpoint is not None:
-            state = torch.load(args.checkpoint, map_location=device)
-
-            if "model" in state:
-                model.load_state_dict(state["model"])
-            else:
-                model.load_state_dict(state)
-
-            print("Checkpoint loaded.")
-
-        else:
-            print("No checkpoint provided. Using random weights.")
-
-        # ---- Inference Engine ----
         infer_config = InferenceConfig()
 
         infer = Inference(
-            model=model,
-            tokenizer=tokenizer,
-            config=infer_config,
+            device=device,
+            checkpoint=args.checkpoint
         )
 
-        output = infer.run(args.prompt)
+        output = infer.generate(
+            prompt=args.prompt,
+            max_new_tokens=infer_config.max_new_tokens,
+            temperature=infer_config.temperature,
+            top_k=infer_config.top_k,
+        )
+
         print("\nSystem :::", output)
+
+
 
 if __name__ == "__main__":
     main()

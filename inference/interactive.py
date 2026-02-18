@@ -7,21 +7,15 @@ from configs.model_config import ModelConfig
 
 
 class InferenceEngine:
-    def __init__(self, device: str = None):
+    def __init__(self, device: str = None, checkpoint: str = None):
         self.device = torch.device(
-            device if device else (
-                "cuda" if torch.cuda.is_available() else "cpu"
-            )
+            device if device else ("cuda" if torch.cuda.is_available() else "cpu")
         )
 
-        # ----------------------------
-        # Tokenizer
-        # ----------------------------
+        # ---- Tokenizer ----
         self.tokenizer = Tokenizer()
 
-        # ----------------------------
-        # Model
-        # ----------------------------
+        # ---- Model ----
         model_config = ModelConfig()
         model_config.vocab_size = len(self.tokenizer)
 
@@ -29,11 +23,19 @@ class InferenceEngine:
         self.model.to(self.device)
         self.model.eval()
 
-        print("Random model ready for inference.")
+        # ---- Load checkpoint (optional) ----
+        if checkpoint is not None:
+            state = torch.load(checkpoint, map_location=self.device)
 
-    # ---------------------------------------------------------
-    # Sampling
-    # ---------------------------------------------------------
+            if "model" in state:
+                self.model.load_state_dict(state["model"])
+            else:
+                self.model.load_state_dict(state)
+
+            print("Checkpoint loaded.")
+        else:
+            print("No checkpoint provided. Using random weights.")
+
     @torch.no_grad()
     def generate(
         self,
@@ -63,7 +65,7 @@ class InferenceEngine:
             next_token = torch.multinomial(probs, num_samples=1)
             input_ids = torch.cat([input_ids, next_token], dim=1)
 
-            if next_token.item() == self.tokenizer.tokenizer.eos_token_id:
+            if next_token.item() == self.tokenizer.eos_token_id:
                 break
 
         return self.tokenizer.decode(input_ids[0].tolist())
