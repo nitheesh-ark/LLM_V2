@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 @dataclass
 class TrainConfig:
-    token_folder: str = "../fineweb_tokens"
+    token_folder: str = "./fineweb_tokens"
     batch_size: int = 4
     micro_batch_size: int = 1
     max_iters: int = 20000
@@ -18,3 +18,4 @@ class TrainConfig:
     checkpoint_interval: int = 1000
     device: str = "cuda"
     context_length = 512
+    ckpt_dir = "./checkpoints"

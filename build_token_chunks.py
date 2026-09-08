@@ -10,11 +10,11 @@ from tokenizer.tokenizer import Tokenizer  # your tokenizer class
 # =========================================================
 # CONFIG
 # =========================================================
-CHUNK_TOKENS = 1_000_000        # ~100M tokens per chunk
+CHUNK_TOKENS = 100000      # ~100 thousand tokens per chunk
 MAX_CHUNKS = 1                # 10 chunks ≈ 1B tokens
 DTYPE = np.int32
 
-OUT_DIR = Path("/content/drive/MyDrive/fineweb_tokens")
+OUT_DIR = Path("./fineweb_tokens")
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 # HuggingFace timeout safety
