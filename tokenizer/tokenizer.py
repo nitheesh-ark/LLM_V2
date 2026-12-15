@@ -86,7 +86,8 @@ if __name__ == "__main__":
 
     print("Vocab size:", len(tokenizer))
 
-    text = "Hello world"
+    text = "<PAD>"
+    print("text: ",text)
     ids = tokenizer.encode(text)
 
     print("Token IDs:", ids)
