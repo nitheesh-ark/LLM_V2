@@ -1,97 +1,63 @@
-from transformers import AutoTokenizer
+"""Pinned byte-level BPE. Keep token IDs stable across Colab sessions."""
+import hashlib
+from pathlib import Path
+
+from huggingface_hub import hf_hub_download
+from tokenizers import Tokenizer as BPE
+
+REVISION = "607a30d783dfa663caf39e06633721c8d4cfcd7e"
+SPECIAL = ("<PAD>", "<UNK>", "<BOS>", "<EOS>", "<USER>", "<BOT>")
+CONTROL = ("<|endoftext|>",) + SPECIAL
 
 
 class Tokenizer:
-    def __init__(
-        self,
-        model_name: str = "gpt2",
-    ):
-        self.tokenizer = AutoTokenizer.from_pretrained(
-            model_name,
-            use_fast=True
-        )
+    def __init__(self, path=None):
+        path = Path(path or hf_hub_download("gpt2", "tokenizer.json", revision=REVISION))
+        self.bpe = BPE.from_file(str(path))
+        self.bpe.add_special_tokens(list(SPECIAL))
+        ids = [self.bpe.token_to_id(k) for k in CONTROL]
+        if ids != list(range(50256, 50263)) or len(self) != 50263:
+            raise ValueError("Unexpected GPT-2 vocabulary or special token order")
+        self.eot, self.pad, self.unk, self.bos, self.eos, self.user, self.bot = ids
+        self.fingerprint = hashlib.sha256(
+            path.read_bytes() + repr(CONTROL).encode() + b"chat-v1"
+        ).hexdigest()
 
-        # -------------------------------------------------
-        # Add special tokens for chat / finetuning
-        # -------------------------------------------------
-        special_tokens = {
-            "pad_token": "<PAD>",
-            "unk_token": "<UNK>",
-            "bos_token": "<BOS>",
-            "eos_token": "<EOS>",
-            "additional_special_tokens": [
-                "<USER>",
-                "<BOT>",
-            ],
-        }
+    def __len__(self):
+        return self.bpe.get_vocab_size()
 
-        self.tokenizer.add_special_tokens(special_tokens)
+    def encode(self, text):
+        return self.bpe.encode(text, add_special_tokens=False).ids
 
-        # Make sure padding side is correct for causal LM
-        self.tokenizer.padding_side = "right"
+    def decode(self, ids):
+        return self.bpe.decode(list(map(int, ids)), skip_special_tokens=True)
 
-    # -------------------------------------------------
-    # Encode
-    # -------------------------------------------------
-    def encode(self, text: str) -> list[int]:
-        return self.tokenizer(
-            text,
-            add_special_tokens=False
-        )["input_ids"]
+    @staticmethod
+    def clean(text):
+        if not isinstance(text, str) or not text.strip() or any(k in text for k in CONTROL):
+            raise ValueError("Message is empty or contains a reserved token")
+        return text.strip()
 
-    # -------------------------------------------------
-    # Encode with special tokens
-    # -------------------------------------------------
-    def encode_with_special_tokens(self, text: str) -> list[int]:
-        return self.tokenizer(
-            text,
-            add_special_tokens=True
-        )["input_ids"]
+    def format_chat(self, user_text, bot_text=None, history=()):
+        pieces = ["<BOS>"]
+        for q, a in history:
+            pieces.append(f"<USER> {self.clean(q)} <BOT> {self.clean(a)} <EOS>")
+        pieces.append(f"<USER> {self.clean(user_text)} <BOT>")
+        if bot_text is not None:
+            pieces.append(f" {self.clean(bot_text)} <EOS>")
+        return "".join(pieces)
 
-    # -------------------------------------------------
-    # Decode
-    # -------------------------------------------------
-    def decode(self, token_ids: list[int]) -> str:
-        return self.tokenizer.decode(
-            token_ids,
-            skip_special_tokens=True
-        )
-
-    # -------------------------------------------------
-    # Chat template helper
-    # -------------------------------------------------
-    def format_chat(self, user_text: str, bot_text: str | None = None) -> str:
-        if bot_text is None:
-            return f"<BOS><USER> {user_text} <BOT>"
-        return f"<BOS><USER> {user_text} <BOT> {bot_text} <EOS>"
-
-    # -------------------------------------------------
-    # Save tokenizer
-    # -------------------------------------------------
-    def save(self, path: str):
-        self.tokenizer.save_pretrained(path)
-
-    # -------------------------------------------------
-    # Length
-    # -------------------------------------------------
-    def __len__(self) -> int:
-        return len(self.tokenizer)
-
-
-# -------------------------------------------------
-# Test
-# -------------------------------------------------
-if __name__ == "__main__":
-    tokenizer = Tokenizer()
-
-    print("Vocab size:", len(tokenizer))
-
-    text = "<PAD>"
-    print("text: ",text)
-    ids = tokenizer.encode(text)
-
-    print("Token IDs:", ids)
-    print("Decoded :", tokenizer.decode(ids))
-
-    chat = tokenizer.format_chat("How are you?")
-    print("Chat formatted:", chat)
+    def dialogue(self, messages):
+        """Unshifted tokens and assistant-only labels for complete turns."""
+        if not messages or len(messages) % 2:
+            raise ValueError("Expected complete user/assistant turns")
+        ids, labels = [self.bos], [-100]
+        for i, msg in enumerate(messages):
+            assistant = i % 2 == 1
+            if msg["role"] != ("assistant" if assistant else "user"):
+                raise ValueError("Roles must alternate starting with user")
+            content = self.clean(msg["content"])
+            part = self.encode(f" {content} <EOS>" if assistant else f"<USER> {content} <BOT>")
+            ids.extend(part)
+            labels.extend(part if assistant else [-100] * len(part))
+        return ids, labels

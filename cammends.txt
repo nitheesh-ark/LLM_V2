@@ -1,0 +1,7 @@
+uv run python main.py --mode infer --checkpoint checkpoints/smoltalk_full.pt --chat --prompt "Why do humans need water?"
+
+
+uv run python main.py --mode infer --checkpoint checkpoints/smoltalk_full.pt --chat --prompt "What is a programming language? Explain in two sentences."
+
+
+uv run python main.py --mode infer --checkpoint checkpoints/smoltalk_full.pt --chat --prompt "Hello! Can you introduce yourself?"

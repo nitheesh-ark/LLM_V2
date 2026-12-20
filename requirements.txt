@@ -1,9 +1,6 @@
-torch>=2.0.0
-
-transformers>=4.35.0
-datasets>=2.14.0
-tokenizers>=0.14.0
-huggingface-hub>=0.19.0
-
-tqdm>=4.66.0
-python-dotenv>=1.0.0
+# Use the CUDA-enabled torch already supplied by Colab.
+torch>=2.5
+numpy>=1.26
+datasets>=3.3,<6
+tokenizers>=0.20,<1
+huggingface-hub>=0.28,<2

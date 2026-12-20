@@ -1,21 +1,26 @@
 from dataclasses import dataclass
 
+
 @dataclass
 class TrainConfig:
-    token_folder: str = "./fineweb_tokens"
-    batch_size: int = 4
-    micro_batch_size: int = 1
-    max_iters: int = 20000
-    lr: float = 3e-4
-    min_lr: float = 3e-5
-    warmup_iters: int = 2000
+    # Batch is measured in sequences per optimizer update, including accumulation.
+    batch_size: int = 32
+    micro_batch_size: int = 4
+    epochs: int = 1
+    lr: float = 0.0004
+    min_lr_ratio: float = 0.1
+    warmup_fraction: float = 0.03
     weight_decay: float = 0.1
     beta1: float = 0.9
     beta2: float = 0.95
     eps: float = 1e-8
     grad_clip: float = 1.0
-    log_interval: int = 10
-    checkpoint_interval: int = 1000
-    device: str = "cuda"
-    context_length = 512
-    ckpt_dir = "./checkpoints"
+    seed: int = 42
+    precision: str = "auto"
+
+    @classmethod
+    def for_stage(cls, stage):
+        if stage == "pretrain":
+            return cls()
+        return cls(batch_size=16, epochs=2, weight_decay=0.01,
+                   lr=1e-5 if stage == "full" else 1e-4, warmup_fraction=0.05)

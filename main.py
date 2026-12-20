@@ -1,76 +1,38 @@
+"""Convenience CLI. Run python -m training.train --help for trainer options."""
 import argparse
-import torch
+from dataclasses import asdict
 
-from configs.train_config import TrainConfig
-from configs.model_config import ModelConfig
 from configs.inference_config import InferenceConfig
-
-from training.train import main as train_main
-from testing.test import test
-from model.transformers import ModernTransformerLM
-from tokenizer.tokenizer import Tokenizer
-from inference.interactive import InferenceEngine as Inference
+from inference.interactive import InferenceEngine, interactive
 
 
-def main():
-    parser = argparse.ArgumentParser(description="LLM Control Panel")
-
-    parser.add_argument(
-        "--mode",
-        type=str,
-        required=True,
-        choices=["train", "test", "infer"],
-    )
-
-    parser.add_argument("--checkpoint", type=str, default=None)
-    parser.add_argument("--prompt", type=str, default="Hello world")
-    parser.add_argument("--chunk_id", type=int, default=None)
-
-    args = parser.parse_args()
-
-    # =========================
-    # TRAIN
-    # =========================
-    if args.mode == "train":
-        print("Entering TRAIN mode")
-
-        if args.chunk_id is not None:
-            TrainConfig.chunk_id = args.chunk_id
-            print("Chunk ID set to:", TrainConfig.chunk_id)
-
-        train_main()
-
-    # =========================
-    # TEST
-    # =========================
-    elif args.mode == "test":
-        test(checkpoint=args.checkpoint)
-
-    # =========================
-    # INFER
-    # =========================
-    elif args.mode == "infer":
-
-        device = torch.device(
-            "cuda" if torch.cuda.is_available() else "cpu"
-        )
-
-        infer_config = InferenceConfig()
-
-        infer = Inference(
-            device=device,
-            checkpoint=args.checkpoint
-        )
-
-        output = infer.generate(
-            prompt=args.prompt,
-            max_new_tokens=infer_config.max_new_tokens,
-            temperature=infer_config.temperature,
-            top_k=infer_config.top_k,
-        )
-
-        print("\nSystem :::", output)
-
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--mode", choices=["train", "test", "infer"], required=True)
+    mode, rest = p.parse_known_args(argv)
+    if mode.mode == "train":
+        from training.train import main as train
+        return train(argv=rest)
+    p.add_argument("--checkpoint", required=True)
+    p.add_argument("--lora_checkpoint", "--lora-checkpoint")
+    p.add_argument("--device", choices=("cpu", "cuda"))
+    p.add_argument("--prompt", default="Hello!")
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--chat", action="store_true")
+    group.add_argument("--raw", action="store_true")
+    group.add_argument("--interactive", action="store_true")
+    for name, value in asdict(InferenceConfig()).items():
+        p.add_argument("--" + name.replace("_", "-"), type=type(value), default=value)
+    a = p.parse_args(argv)
+    engine = InferenceEngine(a.device, a.checkpoint, a.lora_checkpoint)
+    if a.mode == "test":
+        from testing.test import check
+        return check(engine)
+    opts = {name: getattr(a, name) for name in asdict(InferenceConfig())}
+    if a.interactive:
+        return interactive(engine, opts)
+    chat = a.chat or (engine.chat_default and not a.raw)
+    print((engine.chat if chat else engine.generate)(a.prompt, **opts))
 
 
 if __name__ == "__main__":

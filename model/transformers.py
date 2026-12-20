@@ -36,16 +36,27 @@ class ModernTransformerLM(nn.Module):
 
     def _scale_residual_projections(self):
         for name, module in self.named_modules():
-            if isinstance(module, nn.Linear) and "out_proj" in name:
+            if isinstance(module, nn.Linear) and name.endswith(("attn.out_proj", "mlp.w2")):
                 module.weight.data /= math.sqrt(2 * self.config.n_layers)
 
-    def forward(self, idx):
+    def forward(self, idx, last_only=False):
+        if idx.ndim != 2 or not 0 < idx.size(1) <= self.config.context_len:
+            raise ValueError("Expected a nonempty [batch, time] input within context length")
         x = self.token_emb(idx)
+        if hasattr(self, "special_delta"):
+            special = idx - self.special_start
+            x = x + self.special_delta[special.clamp(0, 5)] * (
+                (special >= 0) & (special < 6)
+            ).unsqueeze(-1)
         x = self.dropout(x)
 
         for block in self.blocks:
             x = block(x)
 
-        x = self.norm_final(x)
+        x = self.norm_final(x[:, -1:] if last_only else x)
         logits = self.lm_head(x)
+        if hasattr(self, "special_delta"):
+            # Mirror the six adapted input rows in the tied output projection.
+            begin = self.special_start
+            logits[..., begin:begin+6] += nn.functional.linear(x, self.special_delta)
         return logits

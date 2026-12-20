@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+*.pt
+*.tmp
+*.arrow
+*.npy
+/data/
+/runs/
+/logs/
+/datasets/processed/
+/checkpoints/
+/evaluation_report.txt
+*.zip

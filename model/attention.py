@@ -20,7 +20,8 @@ class MultiHeadAttention(nn.Module):
         self.rope = RotaryEmbedding(
             self.head_dim,
             config.context_len,
-            base=config.rope_base
+            base=config.rope_base,
+            layout=config.rope_layout,
         )
 
     def forward(self, x):
